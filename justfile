@@ -1,2 +1,2 @@
 build:
-    gcc main.c -o pkger
+    gcc main.c -o pkger -Wall -Wextra -Wpedantic -Werror -Wconversion -Wformat=2 -Wnull-dereference -fanalyzer
