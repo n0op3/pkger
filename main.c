@@ -10,17 +10,15 @@
 #define MAX_ARG_LEN 32
 #define MAX_LINE_LEN 512
 
-// NOTE: returns -1 on error, return code of `cmd` otherwise
 static int run(char* args[]) {
     pid_t pid = fork();
     if (pid == 0) {
         // if this *ever* returns, it means failure
         execvp(args[0], args);
 
-        error(1, errno, "execvp failed: %s", args[0]);
-        return -1;
+        error(EXIT_FAILURE, errno, "execvp failed: %s", args[0]);
     } else if (pid == -1) {
-        return -1;
+        error(EXIT_FAILURE, errno, "fork failed: %s", args[0]);
     }
 
     int status;
