@@ -5,8 +5,10 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #define MAX_ARG_LEN 32
+#define MAX_LINE_LEN 512
 
 // NOTE: returns -1 on error, return code of `cmd` otherwise
 static int run(char* args[]) {
@@ -40,25 +42,44 @@ static int fetch(char* url) {
 }
 
 static int install(char* argv[]) {
-    if (!strncmp("git", argv[2], MAX_ARG_LEN)) {
-        printf("installing %s with git...\n", argv[3]);
-        return fetch(argv[3]);
-    } else {
-        printf("'%s' is not a provider", argv[2]);
+    char* file = argv[2];
+    FILE* recipe = fopen(file, "r");
+
+    if (recipe == NULL) {
+        error(0, errno, "could not open file");
+        return errno;
     }
+
+    char line[MAX_LINE_LEN] = {0};
+    char* url = NULL;
+    while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
+        char* src = "source=";
+        if (!strncmp(src, line, strlen(src))) {
+            url = line + strlen(src);
+            url[strlen(url) - 1] = 0;  // trim the newline
+            break;
+        }
+    }
+
+    if (url == NULL) {
+        printf("could not find the source URL in the recipe.\n");
+        return -1;
+    }
+
+    printf("URL: %s\n", url);
 
     return -1;
 }
 
 int main(int argc, char* argv[]) {
-    if (argc != 4) {
-        printf("install <protocol> <url>\n");
+    if (argc != 3) {
+        printf("install <recipe>\n");
         return EXIT_FAILURE;
     }
 
     if (!strncmp("install", argv[1], MAX_ARG_LEN)) {
-        if (argc != 4) {
-            printf("install requires a protocol and a URL\n");
+        if (argc != 3) {
+            printf("install requires recipe file\n");
             return EXIT_FAILURE;
         }
         install(argv);
