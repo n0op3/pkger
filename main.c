@@ -27,7 +27,9 @@ static int run(char* args[]) {
     waitpid(pid, &status, 0);
 
     if (WIFEXITED(status)) {
-        printf("%s exited with code %d\n", args[0], WEXITSTATUS(status));
+        if (WEXITSTATUS(status) != 0) {
+            printf("%s exited with code %d\n", args[0], WEXITSTATUS(status));
+        }
     } else {
         return -1;
     }
@@ -67,6 +69,10 @@ static int install(char* argv[]) {
     }
 
     printf("URL: %s\n", url);
+
+    if (fetch(url)) {
+        error(EXIT_FAILURE, errno, "could not fetch the tarball, aborting!");
+    }
 
     return -1;
 }
