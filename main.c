@@ -51,22 +51,31 @@ static int install(char* argv[]) {
     }
 
     char line[MAX_LINE_LEN] = {0};
-    char* url = NULL;
+    char url[MAX_LINE_LEN] = {0};
+    char hash[MAX_LINE_LEN] = {0};
     while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
         char* src = "source=";
+        char* sha256 = "sha256=";
         if (!strncmp(src, line, strlen(src))) {
-            url = line + strlen(src);
+            strcpy(url, line + strlen(src));
             url[strlen(url) - 1] = 0;  // trim the newline
-            break;
+        } else if (!strncmp(sha256, line, strlen(sha256))) {
+            strcpy(hash, line + strlen(sha256));
+            hash[strlen(hash) - 1] = 0;  // trim the newline
         }
     }
 
-    if (url == NULL) {
+    if (url[0] == 0) {
         printf("could not find the source URL in the recipe.\n");
+        return -1;
+    }
+    if (hash[0] == 0) {
+        printf("could not find the SHA-256 in the recipe.\n");
         return -1;
     }
 
     printf("URL: %s\n", url);
+    printf("SHA-256: %s\n", hash);
 
     if (fetch(url)) {
         error(EXIT_FAILURE, errno, "could not fetch the tarball, aborting!");
