@@ -70,6 +70,7 @@ static int install(char* argv[]) {
             hash[strlen(hash) - 1] = 0;  // trim the newline
         }
     }
+    fclose(recipe);
 
     if (url[0] == 0) {
         printf("could not find the source URL in the recipe.\n");
