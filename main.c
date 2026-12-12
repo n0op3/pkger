@@ -9,6 +9,7 @@
 
 #define MAX_ARG_LEN 32
 #define MAX_LINE_LEN 512
+#define MAX_CMD_LEN 512
 
 static int run(char* cmd[]) {
     pid_t pid = fork();
@@ -47,9 +48,19 @@ static int extract(char* filename) {
     return run(cmd);
 }
 
+static int run_recipe(char* recipe_file, char* pkgname) {
+    printf("recipe contents:\n");
+    char cmd[MAX_CMD_LEN] = {0};
+    sprintf(cmd,
+            "cat ./%s && echo -n \"press enter to proceed: \" && read && source ./%s && cd %s && "
+            "build && install",
+            recipe_file, recipe_file, pkgname);
+    return system(cmd);
+}
+
 static int install(char* argv[]) {
-    char* file = argv[2];
-    FILE* recipe = fopen(file, "r");
+    char* recipe_file = argv[2];
+    FILE* recipe = fopen(recipe_file, "r");
 
     if (recipe == NULL) {
         error(0, errno, "could not open file");
@@ -97,6 +108,10 @@ static int install(char* argv[]) {
     }
 
     extract(archive);
+    printf("done\n");
+
+    archive[strlen(archive) - 7] = '\0';
+    run_recipe(recipe_file, archive);
     printf("done\n");
 
     return -1;
