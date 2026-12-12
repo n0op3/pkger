@@ -10,15 +10,15 @@
 #define MAX_ARG_LEN 32
 #define MAX_LINE_LEN 512
 
-static int run(char* args[]) {
+static int run(char* cmd[]) {
     pid_t pid = fork();
     if (pid == 0) {
         // if this *ever* returns, it means failure
-        execvp(args[0], args);
+        execvp(cmd[0], cmd);
 
-        error(EXIT_FAILURE, errno, "execvp failed: %s", args[0]);
+        error(EXIT_FAILURE, errno, "execvp failed: %s", cmd[0]);
     } else if (pid == -1) {
-        error(EXIT_FAILURE, errno, "fork failed: %s", args[0]);
+        error(EXIT_FAILURE, errno, "fork failed: %s", cmd[0]);
     }
 
     int status;
@@ -26,7 +26,7 @@ static int run(char* args[]) {
 
     if (WIFEXITED(status)) {
         if (WEXITSTATUS(status) != 0) {
-            printf("%s exited with code %d\n", args[0], WEXITSTATUS(status));
+            printf("%s exited with code %d\n", cmd[0], WEXITSTATUS(status));
         }
     } else {
         return -1;
@@ -38,6 +38,12 @@ static int run(char* args[]) {
 static int fetch(char* url) {
     printf("fetching from URL %s...\n", url);
     char* cmd[] = {"curl", "-L", "-O", url, NULL};
+    return run(cmd);
+}
+
+static int extract(char* filename) {
+    printf("extracting the tarball %s...\n", filename);
+    char* cmd[] = {"tar", "xf", filename, NULL};
     return run(cmd);
 }
 
@@ -80,6 +86,17 @@ static int install(char* argv[]) {
     if (fetch(url)) {
         error(EXIT_FAILURE, errno, "could not fetch the tarball, aborting!");
     }
+    printf("done\n");
+
+    char* archive = NULL;
+    char* token = strtok(url, "/");
+    while (token != NULL) {
+        archive = token;
+        token = strtok(NULL, "/");
+    }
+
+    extract(archive);
+    printf("done\n");
 
     return -1;
 }
