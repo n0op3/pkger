@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <error.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,18 +49,36 @@ static int extract(char* filename) {
     return run(cmd);
 }
 
+static bool ask_for_confirmation(char* recipe_file) {
+    printf("recipe contents:\n\n");
+    char* display_contents[] = {"cat", recipe_file, NULL};
+    if (run(display_contents)) {
+        printf("could not display the recipe, proceed anyway? [Y/n]: ");
+    } else {
+        printf("proceed? [Y/n]: ");
+    }
+
+    char in[2];
+    fgets(in, 2, stdin);
+    printf("in: '%s'", in);
+
+    return (in[0] == '\n' || !strncmp("y", in, 2));
+}
+
 static int run_recipe(char* recipe_file, char* pkgname) {
-    printf("recipe contents:\n");
     char cmd[MAX_CMD_LEN] = {0};
-    sprintf(cmd,
-            "cat ./%s && echo -n \"press enter to proceed: \" && read && source ./%s && cd %s && "
-            "build && install",
-            recipe_file, recipe_file, pkgname);
+    sprintf(cmd, "source ./%s && cd %s && build && install", recipe_file, pkgname);
     return system(cmd);
 }
 
 static int install(char* argv[]) {
     char* recipe_file = argv[2];
+
+    if (!ask_for_confirmation(recipe_file)) {
+        printf("installation aborted.\n");
+        return 0;
+    }
+
     FILE* recipe = fopen(recipe_file, "r");
 
     if (recipe == NULL) {
@@ -112,9 +131,9 @@ static int install(char* argv[]) {
 
     archive[strlen(archive) - 7] = '\0';
     run_recipe(recipe_file, archive);
-    printf("done\n");
+    printf("installation complete.\n");
 
-    return -1;
+    return 0;
 }
 
 int main(int argc, char* argv[]) {
