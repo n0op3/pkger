@@ -82,7 +82,7 @@ static bool confirm_recipe(char* recipe_file) {
     }
 }
 
-static int install_from_recipe(char* recipe_file, package_t* pkg) {
+static int install_from_recipe(char* recipe_file) {
     char cmd[MAX_CMD_LEN] = {0};
     sprintf(cmd, "source ./%s && prepare; install", recipe_file);
     return system(cmd);
@@ -202,7 +202,7 @@ static int install(char* argv[]) {
     extract(recipe_file, pkg->archive);
     printf("done\n");
 
-    install_from_recipe(recipe_file, pkg);
+    install_from_recipe(recipe_file);
     printf("installation complete.\n");
     free(pkg);
 
@@ -223,7 +223,7 @@ static int uninstall(char* argv[]) {
     return 0;
 }
 
-void print_help() {
+void print_help(void) {
     printf(
         "usage:\n"
         "    install <recipe>   - installs a package from a recipe file\n"
