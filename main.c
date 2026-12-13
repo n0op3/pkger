@@ -218,27 +218,31 @@ static int uninstall(char* argv[]) {
     return 0;
 }
 
+void print_help() {
+    printf(
+        "usage:\n"
+        "    install <recipe>   - installs a package from a recipe file\n"
+        "    uninstall <recipe> - removes a package from a recipe file\n");
+    exit(EXIT_FAILURE);
+}
+
 int main(int argc, char* argv[]) {
-    if (argc != 3) {
-        printf("install <recipe>\n");
-        return EXIT_FAILURE;
+    if (argc == 1) {
+        print_help();
     }
 
     if (!strncmp("install", argv[1], MAX_ARG_LEN)) {
         if (argc != 3) {
-            printf("install requires recipe file\n");
-            return EXIT_FAILURE;
+            print_help();
         }
         install(argv);
     } else if (!strncmp("uninstall", argv[1], MAX_ARG_LEN)) {
         if (argc != 3) {
-            printf("install requires recipe file\n");
-            return EXIT_FAILURE;
+            print_help();
         }
         uninstall(argv);
     } else {
-        printf("no such functionality, refer to --help.\n");
-        return EXIT_FAILURE;
+        print_help();
     }
     return EXIT_SUCCESS;
 }
