@@ -79,7 +79,7 @@ static bool confirm_recipe(char* recipe_file) {
 
 static int run_recipe(char* recipe_file, package_t* pkg) {
     char cmd[MAX_CMD_LEN] = {0};
-    sprintf(cmd, "source ./%s && build && install", recipe_file);
+    sprintf(cmd, "source ./%s && prepare; install", recipe_file);
     return system(cmd);
 }
 
