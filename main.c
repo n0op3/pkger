@@ -130,10 +130,11 @@ static package_t* parse_package(char* recipe_file) {
     char line[MAX_LINE_LEN];
 
 #define QUOTE(name) #name
-#define PARSE_FIELD(field_name)                                                       \
-    if (!strncmp(QUOTE(field_name) "=", line, strlen(QUOTE(field_name)) + 1)) {       \
-        strncpy(pkg->field_name, line + strlen(QUOTE(field_name) "="), MAX_LINE_LEN); \
-        pkg->field_name[strlen(pkg->field_name) - 1] = 0;                             \
+#define PARSE_FIELD(field_name)                                                 \
+    if (!strncmp(QUOTE(field_name) "=", line, strlen(QUOTE(field_name)) + 1)) { \
+        strncpy(pkg->field_name, line + strlen(QUOTE(field_name) "="),          \
+                MAX_LINE_LEN - strlen(QUOTE(field_name)) - 1);                  \
+        pkg->field_name[strlen(pkg->field_name) - 1] = 0;                       \
     }
 
     while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
