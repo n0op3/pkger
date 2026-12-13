@@ -12,13 +12,17 @@
 #define MAX_ARG_LEN 32
 #define MAX_LINE_LEN 512
 #define MAX_CMD_LEN 512
+#define MAX_NAME_LEN 32
+#define MAX_VERSION_LEN 32
+#define MAX_URL_LEN 256
+#define MAX_FILE_NAME_LEN 256
 
 typedef struct {
-    char name[MAX_LINE_LEN];
-    char version[MAX_LINE_LEN];
-    char sha256[MAX_LINE_LEN];
-    char source[MAX_LINE_LEN];
-    char archive[MAX_LINE_LEN];
+    char name[MAX_NAME_LEN];
+    char version[MAX_VERSION_LEN];
+    char sha256[64];
+    char source[MAX_URL_LEN];
+    char archive[MAX_FILE_NAME_LEN];
 } package_t;
 
 static int run(char* cmd[]) {
@@ -130,19 +134,19 @@ static package_t* parse_package(char* recipe_file) {
     char line[MAX_LINE_LEN];
 
 #define QUOTE(name) #name
-#define PARSE_FIELD(field_name)                                                 \
+#define PARSE_FIELD(field_name, len)                                            \
     if (!strncmp(QUOTE(field_name) "=", line, strlen(QUOTE(field_name)) + 1)) { \
         strncpy(pkg->field_name, line + strlen(QUOTE(field_name) "="),          \
-                MAX_LINE_LEN - strlen(QUOTE(field_name)) - 1);                  \
+                len - strlen(QUOTE(field_name)) - 1);                           \
         pkg->field_name[strlen(pkg->field_name) - 1] = 0;                       \
     }
 
     while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
         // clang-format off
-        PARSE_FIELD(name)
-        PARSE_FIELD(version)
-        PARSE_FIELD(sha256)
-        PARSE_FIELD(source)
+        PARSE_FIELD(name, MAX_NAME_LEN)
+        PARSE_FIELD(version, MAX_VERSION_LEN)
+        PARSE_FIELD(sha256, 64)
+        PARSE_FIELD(source, MAX_URL_LEN)
         // clang-format on
     }
     fclose(recipe);
@@ -241,7 +245,7 @@ static int uninstall(char* argv[]) {
 void print_help(void) {
     printf(
         "usage:\n"
-        "    install <recipe>   - installs a package from a recipe file\n"
+        "    install   <recipe> - installs a package from a recipe file\n"
         "    uninstall <recipe> - removes a package from a recipe file\n");
     exit(EXIT_FAILURE);
 }
