@@ -77,9 +77,9 @@ static bool confirm_recipe(char* recipe_file) {
     printf("recipe contents:\n\n");
     char* display_contents[] = {"cat", recipe_file, NULL};
     if (run(display_contents)) {
-        return confirm("could not display the recipe, proceed anyway?");
+        return confirm("\ncould not display the recipe, proceed anyway?");
     } else {
-        return confirm("proceed?");
+        return confirm("\nproceed?");
     }
 }
 
@@ -225,13 +225,16 @@ static int uninstall(char* argv[]) {
     char* recipe_file = argv[2];
 
     if (!confirm_recipe(recipe_file)) {
-        printf("package removal aborted.\n");
-        return 0;
+        return 1;
     }
 
-    uninstall_from_recipe(recipe_file);
-    printf("package removal complete.\n");
+    int status = uninstall_from_recipe(recipe_file);
+    if (status != 0) {
+        printf("removal failed with code %i\n", status);
+        return status;
+    }
 
+    printf("package removal complete.\n");
     return 0;
 }
 
@@ -259,7 +262,9 @@ int main(int argc, char* argv[]) {
         if (argc != 3) {
             print_help();
         }
-        uninstall(argv);
+        if (uninstall(argv)) {
+            printf("package removal aborted.\n");
+        }
     } else {
         print_help();
     }
