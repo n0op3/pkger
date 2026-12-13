@@ -114,7 +114,11 @@ static char* sha256(char* recipe_file, char* filename) {
     pclose(sha256sum);
 
     char* hash = calloc(1, 65);
-    assert(hash != NULL);
+    if (hash == NULL) {
+        printf("failed to allocate the space for the SHA256 hash\n");
+        return NULL;
+    }
+
     strncpy(hash, line, 64);
 
     return hash;
