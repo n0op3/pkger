@@ -100,6 +100,10 @@ static char* sha256(char* recipe_file, char* filename) {
     sprintf(cmd, "source ./%s && sha256sum %s", recipe_file, filename);
 
     FILE* sha256sum = popen(cmd, "r");
+    if (sha256sum == NULL) {
+        return NULL;
+    }
+
     char line[MAX_LINE_LEN];
     while (fgets(line, MAX_LINE_LEN, sha256sum) != NULL);
     pclose(sha256sum);
@@ -186,18 +190,23 @@ static int install(char* argv[]) {
     printf("done\n");
 
     char* sha = sha256(recipe_file, pkg->archive);
-    if (strcmp(sha, pkg->sha256)) {
-        printf(
-            "the sha is mismatched!\n"
-            "expected: %s\n"
-            "got:      %s\n",
-            pkg->sha256, sha);
-        if (!confirm("proceed anyway?")) {
-            printf("installation aborted.\n");
-            exit(EXIT_FAILURE);
+    if (sha == NULL) {
+        if (!confirm("could not get the file hash, proceed anyway?")) {
+            return 1;
         }
+    } else {
+        if (strcmp(sha, pkg->sha256)) {
+            printf(
+                "the sha is mismatched!\n"
+                "expected: %s\n"
+                "got:      %s\n",
+                pkg->sha256, sha);
+            if (!confirm("proceed anyway?")) {
+                return 1;
+            }
+        }
+        free(sha);
     }
-    free(sha);
 
     extract(recipe_file, pkg->archive);
     printf("done\n");
@@ -240,7 +249,9 @@ int main(int argc, char* argv[]) {
         if (argc != 3) {
             print_help();
         }
-        install(argv);
+        if (install(argv)) {
+            printf("installation aborted.\n");
+        }
     } else if (!strncmp("uninstall", argv[1], MAX_ARG_LEN)) {
         if (argc != 3) {
             print_help();
