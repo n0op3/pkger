@@ -49,20 +49,22 @@ static int extract(char* filename) {
     return run(cmd);
 }
 
-static bool ask_for_confirmation(char* recipe_file) {
+static bool confirm(char* prompt) {
+    printf("%s [Y/n]: ", prompt);
+    char in[2];
+    fgets(in, 2, stdin);
+
+    return (in[0] == '\n' || !strncmp("y", in, 2));
+}
+
+static bool confirm_recipe(char* recipe_file) {
     printf("recipe contents:\n\n");
     char* display_contents[] = {"cat", recipe_file, NULL};
     if (run(display_contents)) {
-        printf("could not display the recipe, proceed anyway? [Y/n]: ");
+        return confirm("could not display the recipe, proceed anyway?");
     } else {
-        printf("proceed? [Y/n]: ");
+        return confirm("proceed?");
     }
-
-    char in[2];
-    fgets(in, 2, stdin);
-    printf("in: '%s'", in);
-
-    return (in[0] == '\n' || !strncmp("y", in, 2));
 }
 
 static int run_recipe(char* recipe_file, char* pkgname) {
@@ -71,10 +73,28 @@ static int run_recipe(char* recipe_file, char* pkgname) {
     return system(cmd);
 }
 
+// WARN: allocates 257 bytes of memory, remember to free!
+static char* sha256(char* filename) {
+    char cmd[MAX_CMD_LEN];
+    sprintf(cmd, "sha256sum %s", filename);
+
+    FILE* sha256sum = popen(cmd, "r");
+    char line[MAX_LINE_LEN];
+    while (fgets(line, MAX_LINE_LEN, sha256sum) != NULL);
+    pclose(sha256sum);
+
+    char* hash = calloc(1, 65);
+    printf("%s\n", hash);
+    strncpy(hash, line, 64);
+    printf("%s\n", hash);
+
+    return hash;
+}
+
 static int install(char* argv[]) {
     char* recipe_file = argv[2];
 
-    if (!ask_for_confirmation(recipe_file)) {
+    if (!confirm_recipe(recipe_file)) {
         printf("installation aborted.\n");
         return 0;
     }
@@ -125,6 +145,20 @@ static int install(char* argv[]) {
         archive = token;
         token = strtok(NULL, "/");
     }
+
+    char* sha = sha256(archive);
+    if (strcmp(sha, hash)) {
+        printf(
+            "the sha is mismatched!\n"
+            "expected: %s\n"
+            "got:      %s\n",
+            hash, sha);
+        if (!confirm("proceed anyway?")) {
+            printf("installation aborted.\n");
+            exit(EXIT_FAILURE);
+        }
+    }
+    free(sha);
 
     extract(archive);
     printf("done\n");
