@@ -45,16 +45,18 @@ static int run(char* cmd[]) {
     return WEXITSTATUS(status);
 }
 
-static int fetch(char* url) {
+static int fetch(char* recipe_file, char* url) {
     printf("fetching from URL %s...\n", url);
-    char* cmd[] = {"curl", "-L", "-O", url, NULL};
-    return run(cmd);
+    char cmd[MAX_CMD_LEN];
+    snprintf(cmd, MAX_CMD_LEN, "source ./%s && curl -L -O %s", recipe_file, url);
+    return system(cmd);
 }
 
-static int extract(char* filename) {
-    printf("extracting the tarball %s...\n", filename);
-    char* cmd[] = {"tar", "xf", filename, NULL};
-    return run(cmd);
+static int extract(char* recipe_file, char* filename) {
+    printf("extracting the tarball...\n");
+    char cmd[MAX_CMD_LEN];
+    snprintf(cmd, MAX_CMD_LEN, "source ./%s && tar xf %s", recipe_file, filename);
+    return system(cmd);
 }
 
 static bool confirm(char* prompt) {
@@ -75,16 +77,16 @@ static bool confirm_recipe(char* recipe_file) {
     }
 }
 
-static int run_recipe(char* recipe_file, char* pkgname) {
+static int run_recipe(char* recipe_file, package_t* pkg) {
     char cmd[MAX_CMD_LEN] = {0};
-    sprintf(cmd, "source ./%s && cd %s && build && install", recipe_file, pkgname);
+    sprintf(cmd, "source ./%s && build && install", recipe_file);
     return system(cmd);
 }
 
 // WARN: allocates 257 bytes of memory, remember to free!
-static char* sha256(char* filename) {
+static char* sha256(char* recipe_file, char* filename) {
     char cmd[MAX_CMD_LEN];
-    sprintf(cmd, "sha256sum %s", filename);
+    sprintf(cmd, "source ./%s && sha256sum %s", recipe_file, filename);
 
     FILE* sha256sum = popen(cmd, "r");
     char line[MAX_LINE_LEN];
@@ -92,9 +94,7 @@ static char* sha256(char* filename) {
     pclose(sha256sum);
 
     char* hash = calloc(1, 65);
-    printf("%s\n", hash);
     strncpy(hash, line, 64);
-    printf("%s\n", hash);
 
     return hash;
 }
@@ -140,14 +140,14 @@ static package_t* parse_package(char* recipe_file) {
     CHECK_FIELD(sha256)
     CHECK_FIELD(source)
 
-    char* archive = NULL;
-    char* token = strtok(pkg->source, "/");
+    char* source_copy = strdup(pkg->source);
+    char* token = strtok(source_copy, "/");
     while (token != NULL) {
-        archive = token;
+        strncpy(pkg->archive, token, strlen(token));
         token = strtok(NULL, "/");
     }
 
-    if (archive == NULL) {
+    if (pkg->archive[0] == '\0') {
         printf("could not get the archive name from the url.\n");
         return NULL;
     }
@@ -169,12 +169,12 @@ static int install(char* argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    if (fetch(pkg->source)) {
+    if (fetch(recipe_file, pkg->source)) {
         error(EXIT_FAILURE, errno, "could not fetch the tarball, aborting!");
     }
     printf("done\n");
 
-    char* sha = sha256(pkg->archive);
+    char* sha = sha256(recipe_file, pkg->archive);
     if (strcmp(sha, pkg->sha256)) {
         printf(
             "the sha is mismatched!\n"
@@ -188,10 +188,10 @@ static int install(char* argv[]) {
     }
     free(sha);
 
-    extract(pkg->archive);
+    extract(recipe_file, pkg->archive);
     printf("done\n");
 
-    run_recipe(recipe_file, pkg->name);
+    run_recipe(recipe_file, pkg);
     printf("installation complete.\n");
     free(pkg);
 
