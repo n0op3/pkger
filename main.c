@@ -146,6 +146,11 @@ static int install(char* argv[]) {
         token = strtok(NULL, "/");
     }
 
+    if (archive == NULL) {
+        printf("could not get the archive name, aborting!\n");
+        exit(EXIT_FAILURE);
+    }
+
     char* sha = sha256(archive);
     if (strcmp(sha, hash)) {
         printf(
