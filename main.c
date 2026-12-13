@@ -5,9 +5,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <wchar.h>
+
+#define WORKDIR "$HOME/.local/share/pkger/"
+#define PKG_DIR WORKDIR "pkgs/"
+#define DB_FILE WORKDIR "pkgs.txt"
 
 #define MAX_ARG_LEN 32
 #define MAX_LINE_LEN 512
@@ -20,7 +25,7 @@
 typedef struct {
     char name[MAX_NAME_LEN];
     char version[MAX_VERSION_LEN];
-    char sha256[64];
+    char sha256[65];
     char source[MAX_URL_LEN];
     char archive[MAX_FILE_NAME_LEN];
 } package_t;
@@ -50,17 +55,19 @@ static int run(char* cmd[]) {
     return WEXITSTATUS(status);
 }
 
-static int fetch(char* recipe_file, char* url) {
-    printf("fetching from URL %s...\n", url);
+static int fetch(char* recipe_file, package_t* pkg) {
     char cmd[MAX_CMD_LEN];
-    snprintf(cmd, MAX_CMD_LEN, "source ./%s && curl -L -O %s", recipe_file, url);
+    snprintf(cmd, MAX_CMD_LEN,
+             "source %s && echo Fetching from url $url... && curl -L -o %s/%s %s",
+             recipe_file, PKG_DIR, pkg->archive, pkg->source);
     return system(cmd);
 }
 
 static int extract(char* recipe_file, char* filename) {
     printf("extracting the tarball...\n");
     char cmd[MAX_CMD_LEN];
-    snprintf(cmd, MAX_CMD_LEN, "source ./%s && tar xf %s", recipe_file, filename);
+    snprintf(cmd, MAX_CMD_LEN, "source %s && tar xf %s%s", recipe_file, PKG_DIR,
+             filename);
     return system(cmd);
 }
 
@@ -95,14 +102,14 @@ static int install_from_recipe(char* recipe_file) {
 
 static int remove_from_recipe(char* recipe_file) {
     char cmd[MAX_CMD_LEN] = {0};
-    sprintf(cmd, "source ./%s && prepare; cleanup; remove", recipe_file);
+    sprintf(cmd, "source %s && prepare; cleanup; remove", recipe_file);
     return system(cmd);
 }
 
-// WARN: allocates 257 bytes of memory, remember to free!
+// WARN: allocates 65 bytes of memory, remember to free!
 static char* sha256(char* recipe_file, char* filename) {
     char cmd[MAX_CMD_LEN];
-    sprintf(cmd, "source ./%s && sha256sum %s", recipe_file, filename);
+    sprintf(cmd, "source %s && sha256sum " PKG_DIR "/%s", recipe_file, filename);
 
     FILE* sha256sum = popen(cmd, "r");
     if (sha256sum == NULL) {
@@ -140,16 +147,16 @@ static package_t* parse_package(char* recipe_file) {
 #define QUOTE(name) #name
 #define PARSE_FIELD(field_name, len)                                            \
     if (!strncmp(QUOTE(field_name) "=", line, strlen(QUOTE(field_name)) + 1)) { \
-        strncpy(pkg->field_name, line + strlen(QUOTE(field_name) "="),          \
-                len - strlen(QUOTE(field_name)) - 1);                           \
-        pkg->field_name[strlen(pkg->field_name) - 1] = 0;                       \
+        strncpy(pkg->field_name, line + strlen(QUOTE(field_name) "="), len);    \
     }
+    // pkg->field_name[strlen(pkg->field_name) - 1] = '\0';
 
     while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
+        line[strlen(line) - 1] = '\0';
         // clang-format off
         PARSE_FIELD(name, MAX_NAME_LEN)
         PARSE_FIELD(version, MAX_VERSION_LEN)
-        PARSE_FIELD(sha256, 64)
+        PARSE_FIELD(sha256, 65)
         PARSE_FIELD(source, MAX_URL_LEN)
         // clang-format on
     }
@@ -195,7 +202,11 @@ static int install(char* argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    if (fetch(recipe_file, pkg->source)) {
+    printf("package name: %s\n", pkg->name);
+    printf("package version: %s\n", pkg->name);
+    printf("package hash: %s\n", pkg->sha256);
+
+    if (fetch(recipe_file, pkg)) {
         error(EXIT_FAILURE, errno, "could not fetch the tarball, aborting!");
     }
     printf("done\n");
@@ -257,6 +268,10 @@ void print_help(void) {
 int main(int argc, char* argv[]) {
     if (argc == 1) {
         print_help();
+    }
+
+    if (access(PKG_DIR, R_OK | W_OK)) {
+        system("mkdir -p " PKG_DIR);
     }
 
     if (!strncmp("install", argv[1], MAX_ARG_LEN)) {
