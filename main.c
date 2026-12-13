@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <errno.h>
 #include <error.h>
 #include <stdbool.h>
@@ -109,6 +110,7 @@ static char* sha256(char* recipe_file, char* filename) {
     pclose(sha256sum);
 
     char* hash = calloc(1, 65);
+    assert(hash != NULL);
     strncpy(hash, line, 64);
 
     return hash;
