@@ -93,9 +93,9 @@ static int install_from_recipe(char* recipe_file) {
     return system(cmd);
 }
 
-static int uninstall_from_recipe(char* recipe_file) {
+static int remove_from_recipe(char* recipe_file) {
     char cmd[MAX_CMD_LEN] = {0};
-    sprintf(cmd, "source ./%s && prepare; cleanup; uninstall", recipe_file);
+    sprintf(cmd, "source ./%s && prepare; cleanup; remove", recipe_file);
     return system(cmd);
 }
 
@@ -225,14 +225,14 @@ static int install(char* argv[]) {
     return 0;
 }
 
-static int uninstall(char* argv[]) {
+static int remove_pkg(char* argv[]) {
     char* recipe_file = argv[2];
 
     if (!confirm_recipe(recipe_file)) {
         return 1;
     }
 
-    int status = uninstall_from_recipe(recipe_file);
+    int status = remove_from_recipe(recipe_file);
     if (status != 0) {
         printf("removal failed with code %i\n", status);
         return status;
@@ -245,8 +245,8 @@ static int uninstall(char* argv[]) {
 void print_help(void) {
     printf(
         "usage:\n"
-        "    install   <recipe> - installs a package from a recipe file\n"
-        "    uninstall <recipe> - removes a package from a recipe file\n");
+        "    install <recipe> - installs a package from a recipe file\n"
+        "    remove  <recipe> - removes a package from a recipe file\n");
     exit(EXIT_FAILURE);
 }
 
@@ -262,11 +262,11 @@ int main(int argc, char* argv[]) {
         if (install(argv)) {
             printf("installation aborted.\n");
         }
-    } else if (!strncmp("uninstall", argv[1], MAX_ARG_LEN)) {
+    } else if (!strncmp("remove", argv[1], MAX_ARG_LEN)) {
         if (argc != 3) {
             print_help();
         }
-        if (uninstall(argv)) {
+        if (remove_pkg(argv)) {
             printf("package removal aborted.\n");
         }
     } else {
