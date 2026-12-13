@@ -68,6 +68,11 @@ static bool confirm(char* prompt) {
 }
 
 static bool confirm_recipe(char* recipe_file) {
+    if (access(recipe_file, R_OK)) {
+        printf("the recipe file doesn't exist or you're lacking privileges.\n");
+        return false;
+    }
+
     printf("recipe contents:\n\n");
     char* display_contents[] = {"cat", recipe_file, NULL};
     if (run(display_contents)) {
