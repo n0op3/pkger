@@ -12,6 +12,14 @@
 #define MAX_LINE_LEN 512
 #define MAX_CMD_LEN 512
 
+typedef struct {
+    char name[MAX_LINE_LEN];
+    char version[MAX_LINE_LEN];
+    char sha256[MAX_LINE_LEN];
+    char source[MAX_LINE_LEN];
+    char archive[MAX_LINE_LEN];
+} package_t;
+
 static int run(char* cmd[]) {
     pid_t pid = fork();
     if (pid == 0) {
@@ -91,6 +99,62 @@ static char* sha256(char* filename) {
     return hash;
 }
 
+// WARN: allocates a package_t
+static package_t* parse_package(char* recipe_file) {
+    FILE* recipe = fopen(recipe_file, "r");
+
+    if (recipe == NULL) {
+        error(0, errno, "could not open file");
+        return NULL;
+    }
+
+    package_t* pkg = calloc(1, sizeof(package_t));
+
+    char line[MAX_LINE_LEN];
+
+#define QUOTE(name) #name
+#define PARSE_FIELD(field_name)                                                       \
+    if (!strncmp(QUOTE(field_name) "=", line, strlen(QUOTE(field_name)) + 1)) {       \
+        strncpy(pkg->field_name, line + strlen(QUOTE(field_name) "="), MAX_LINE_LEN); \
+        pkg->field_name[strlen(pkg->field_name) - 1] = 0;                             \
+    }
+
+    while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
+        // clang-format off
+        PARSE_FIELD(name)
+        PARSE_FIELD(version)
+        PARSE_FIELD(sha256)
+        PARSE_FIELD(source)
+        // clang-format on
+    }
+    fclose(recipe);
+
+#define CHECK_FIELD(field_name)                                                      \
+    if (pkg->field_name[0] == 0) {                                                   \
+        printf("could not find the package " QUOTE(field_name) " in the recipe.\n"); \
+        return NULL;                                                                 \
+    }
+
+    CHECK_FIELD(name)
+    CHECK_FIELD(version)
+    CHECK_FIELD(sha256)
+    CHECK_FIELD(source)
+
+    char* archive = NULL;
+    char* token = strtok(pkg->source, "/");
+    while (token != NULL) {
+        archive = token;
+        token = strtok(NULL, "/");
+    }
+
+    if (archive == NULL) {
+        printf("could not get the archive name from the url.\n");
+        return NULL;
+    }
+
+    return pkg;
+}
+
 static int install(char* argv[]) {
     char* recipe_file = argv[2];
 
@@ -99,65 +163,24 @@ static int install(char* argv[]) {
         return 0;
     }
 
-    FILE* recipe = fopen(recipe_file, "r");
-
-    if (recipe == NULL) {
-        error(0, errno, "could not open file");
-        return errno;
+    package_t* pkg = parse_package(recipe_file);
+    if (pkg == NULL) {
+        printf("failed to parse the package recipe, aborting!\n");
+        exit(EXIT_FAILURE);
     }
 
-    char line[MAX_LINE_LEN] = {0};
-    char url[MAX_LINE_LEN] = {0};
-    char hash[MAX_LINE_LEN] = {0};
-    while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
-        char* src = "source=";
-        char* sha256 = "sha256=";
-        if (!strncmp(src, line, strlen(src))) {
-            strcpy(url, line + strlen(src));
-            url[strlen(url) - 1] = 0;  // trim the newline
-        } else if (!strncmp(sha256, line, strlen(sha256))) {
-            strcpy(hash, line + strlen(sha256));
-            hash[strlen(hash) - 1] = 0;  // trim the newline
-        }
-    }
-    fclose(recipe);
-
-    if (url[0] == 0) {
-        printf("could not find the source URL in the recipe.\n");
-        return -1;
-    }
-    if (hash[0] == 0) {
-        printf("could not find the SHA-256 in the recipe.\n");
-        return -1;
-    }
-
-    printf("URL: %s\n", url);
-    printf("SHA-256: %s\n", hash);
-
-    if (fetch(url)) {
+    if (fetch(pkg->source)) {
         error(EXIT_FAILURE, errno, "could not fetch the tarball, aborting!");
     }
     printf("done\n");
 
-    char* archive = NULL;
-    char* token = strtok(url, "/");
-    while (token != NULL) {
-        archive = token;
-        token = strtok(NULL, "/");
-    }
-
-    if (archive == NULL) {
-        printf("could not get the archive name, aborting!\n");
-        exit(EXIT_FAILURE);
-    }
-
-    char* sha = sha256(archive);
-    if (strcmp(sha, hash)) {
+    char* sha = sha256(pkg->archive);
+    if (strcmp(sha, pkg->sha256)) {
         printf(
             "the sha is mismatched!\n"
             "expected: %s\n"
             "got:      %s\n",
-            hash, sha);
+            pkg->sha256, sha);
         if (!confirm("proceed anyway?")) {
             printf("installation aborted.\n");
             exit(EXIT_FAILURE);
@@ -165,12 +188,12 @@ static int install(char* argv[]) {
     }
     free(sha);
 
-    extract(archive);
+    extract(pkg->archive);
     printf("done\n");
 
-    archive[strlen(archive) - 7] = '\0';
-    run_recipe(recipe_file, archive);
+    run_recipe(recipe_file, pkg->name);
     printf("installation complete.\n");
+    free(pkg);
 
     return 0;
 }
