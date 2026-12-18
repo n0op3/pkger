@@ -146,10 +146,9 @@ static package_t* parse_package(char* recipe_file) {
 
 #define QUOTE(name) #name
 #define PARSE_FIELD(field_name, len)                                            \
-    if (!strncmp(QUOTE(field_name) "=", line, strlen(QUOTE(field_name)) + 1)) { \
+    if (!strncmp(QUOTE(field_name) "=", line, strlen(QUOTE(field_name) "="))) { \
         strncpy(pkg->field_name, line + strlen(QUOTE(field_name) "="), len);    \
     }
-    // pkg->field_name[strlen(pkg->field_name) - 1] = '\0';
 
     while (fgets(line, MAX_LINE_LEN, recipe) != NULL) {
         line[strlen(line) - 1] = '\0';
@@ -203,7 +202,7 @@ static int install(char* argv[]) {
     }
 
     printf("package name: %s\n", pkg->name);
-    printf("package version: %s\n", pkg->name);
+    printf("package version: %s\n", pkg->version);
     printf("package hash: %s\n", pkg->sha256);
 
     if (fetch(recipe_file, pkg)) {
